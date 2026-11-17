@@ -23,6 +23,7 @@ export function DiveListPage() {
 
   return (
     <div className={styles.page}>
+      {dives && <LatestSitePhoto dives={dives} />}
       <Link to="/dyk/nyt" className={styles.newButton}>
         + {t('dives.logNew')}
       </Link>
@@ -31,7 +32,6 @@ export function DiveListPage() {
       {dives && dives.length === 0 && <p className={styles.status}>{t('dives.empty')}</p>}
       {dives && dives.length > 0 && (
         <>
-          <LatestSitePhoto dives={dives} />
           <StatsSummary dives={dives} />
           <OfflineStatusLine status={offline} />
           <TextField

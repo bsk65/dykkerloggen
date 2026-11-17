@@ -10,6 +10,7 @@ export const statsTexts = defineTexts({
     sites: 'dykkersteder',
     countries: 'lande',
     avgSac: 'gns. luftforbrug ({n} dyk)',
+    latestPhoto: 'Seneste billede fra et dykkersted',
   },
   en: {
     title: 'Statistics',
@@ -20,5 +21,6 @@ export const statsTexts = defineTexts({
     sites: 'dive sites',
     countries: 'countries',
     avgSac: 'avg. air consumption ({n} dives)',
+    latestPhoto: 'Latest photo from a dive site',
   },
 })

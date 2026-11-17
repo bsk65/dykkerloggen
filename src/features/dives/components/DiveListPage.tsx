@@ -8,6 +8,7 @@ import { useDives } from '../hooks/useDives'
 import { filterDives } from '../logic/filterDives'
 import { logbookPagePaths } from '../logic/logbookPages'
 import { DiveCard } from './DiveCard'
+import { LatestSitePhoto } from './LatestSitePhoto'
 import { StatsSummary } from './StatsSummary'
 import styles from './DiveListPage.module.css'
 
@@ -30,6 +31,7 @@ export function DiveListPage() {
       {dives && dives.length === 0 && <p className={styles.status}>{t('dives.empty')}</p>}
       {dives && dives.length > 0 && (
         <>
+          <LatestSitePhoto dives={dives} />
           <StatsSummary dives={dives} />
           <OfflineStatusLine status={offline} />
           <TextField

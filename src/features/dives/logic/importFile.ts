@@ -97,7 +97,7 @@ export function normalizeImportedDive(raw: unknown): DiveData | null {
     logbookImages: [],
     computerDiveId: null,
     profile: null,
-    source: r.source === 'app' ? 'app' : 'ssi',
+    source: r.source === 'app' || r.source === 'computer' ? r.source : 'ssi',
   }
   for (const key of NUMBER_FIELDS) dive[key] = asNumber(r[key])
   for (const key of TEXT_FIELDS) dive[key] = asText(r[key])

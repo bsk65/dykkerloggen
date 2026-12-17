@@ -113,13 +113,23 @@ function findLogged(u: UddfDive, dives: Dive[], taken: Set<string>): Dive | unde
 /** Planlægger importen af computerdyk: nye dyk, profiler til loggede dyk og dubletter. */
 export function planUddfImport(dives: UddfDive[], existing: Dive[]): ImportPlan {
   const known = new Set(existing.map((d) => d.computerDiveId).filter(Boolean))
+  const knownIds = new Set(existing.map((d) => d.id))
+  const knownSsi = new Set(existing.map((d) => d.ssiId).filter(Boolean))
   const taken = new Set<string>()
   const plan: ImportPlan = { found: dives.length, newDives: [], links: [], duplicates: 0 }
-  let number = nextDiveNumber(existing)
+  const own = dives.flatMap((u) => (u.own ? [u.own.data] : []))
+  let number = nextDiveNumber([...existing, ...own])
   const sorted = [...dives].sort((a, b) => (startMinutes(a) ?? 0) - (startMinutes(b) ?? 0))
   for (const u of sorted) {
     if (known.has(u.id)) {
       plan.duplicates++
+      continue
+    }
+    if (u.own) {
+      // Fra appens egen eksport: id'et afgør, om dykket findes — der gættes ikke på dato og dybde.
+      const { id, data } = u.own
+      if (knownIds.has(id) || (data.ssiId && knownSsi.has(data.ssiId))) plan.duplicates++
+      else plan.newDives.push({ data, profile: data.profile ? u.profile : null, docId: id })
       continue
     }
     const logged = findLogged(u, existing, taken)

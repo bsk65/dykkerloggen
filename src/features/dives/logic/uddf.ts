@@ -1,4 +1,6 @@
-import type { DiveProfile } from '../types'
+import type { DiveData, DiveProfile, ProfileSummary } from '../types'
+import { normalizeImportedDive } from './importFile'
+import { OWN_ELEMENT, OWN_NAMESPACE } from './uddfExport'
 
 /** Filen er ikke en UDDF-fil (eller er ødelagt). */
 export class UddfError extends Error {}
@@ -32,8 +34,14 @@ export type UddfDive = {
   gfHigh: number | null
   decoRequired: boolean
   maxCns: number | null
+  /** Tom (ingen målinger) kun for dyk fra appens egen eksport, der ikke har en profil */
   profile: DiveProfile
+  /** Hele dykket, når filen er eksporteret fra Dykkerloggen */
+  own: OwnDive | null
 }
+
+/** Et dyk fra appens egen eksport med sit oprindelige dokument-id. */
+export type OwnDive = { id: string; data: DiveData }
 
 /** Højst så mange målinger gemmes pr. dyk (ellers tyndes der ud). */
 export const MAX_SAMPLES = 3000
@@ -142,6 +150,45 @@ export function parseUddf(xml: string): UddfDive[] {
   return dives
 }
 
+/** Appens egne felter på dykket (se uddfExport.ts) — null i filer fra andre programmer. */
+function readOwn(dive: Element, hasProfile: boolean): OwnDive | null {
+  const json = dive.getElementsByTagNameNS(OWN_NAMESPACE, OWN_ELEMENT)[0]?.textContent
+  if (!json) return null
+  let raw: Partial<Record<keyof DiveData | 'id', unknown>> | null
+  try {
+    raw = JSON.parse(json)
+  } catch {
+    return null
+  }
+  if (typeof raw?.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(raw.id)) return null
+  // Computerdyk kan mangle stednavn, som importfilen ellers kræver.
+  const data = normalizeImportedDive({ ...raw, siteName: raw.siteName || '–' })
+  if (!data) return null
+  return {
+    id: raw.id,
+    data: {
+      ...data,
+      siteName: raw.siteName ? data.siteName : '',
+      computerDiveId: typeof raw.computerDiveId === 'string' ? raw.computerDiveId : null,
+      profile: hasProfile ? readSummary(raw.profile) : null,
+    },
+  }
+}
+
+function readSummary(value: unknown): ProfileSummary | null {
+  if (typeof value !== 'object' || value === null) return null
+  const s = value as Partial<Record<keyof ProfileSummary, unknown>>
+  const number = (x: unknown) => (typeof x === 'number' ? x : null)
+  return {
+    computer: typeof s.computer === 'string' ? s.computer : 'UDDF',
+    samples: number(s.samples) ?? 0,
+    gfLow: number(s.gfLow),
+    gfHigh: number(s.gfHigh),
+    decoRequired: s.decoRequired === true,
+    maxCns: number(s.maxCns),
+  }
+}
+
 type Context = {
   computers: Map<string, string>
   generator: string
@@ -193,7 +240,8 @@ function parseDive(dive: Element, ctx: Context): UddfDive {
     if (stopDepth) decoRequired = true
     if (cns !== null) cnsValues.push(cns)
   }
-  if (profile.t.length < 2) throw new UddfError('Dyk uden profil')
+  const own = readOwn(dive, profile.t.length >= 2)
+  if (profile.t.length < 2 && !own) throw new UddfError('Dyk uden profil')
   // CNS står som procent (Shearwater) eller som brøk 0–1 (andre programmer).
   const cnsMax = cnsValues.length > 0 ? Math.max(...cnsValues) : null
   const maxCns =
@@ -212,7 +260,7 @@ function parseDive(dive: Element, ctx: Context): UddfDive {
   const endPa = num(kid(tank, 'tankpressureend'))
   const temps = profile.temp.filter((x): x is number => x !== null)
   const bars = profile.bar.filter((x): x is number => x !== null)
-  const duration = num(kid(after, 'diveduration')) ?? profile.t[profile.t.length - 1]
+  const duration = num(kid(after, 'diveduration')) ?? profile.t[profile.t.length - 1] ?? 0
 
   return {
     id: dive.getAttribute('id') ?? `${match[1]}T${match[2] ?? ''}`,
@@ -220,7 +268,7 @@ function parseDive(dive: Element, ctx: Context): UddfDive {
     date: match[1],
     entryTime: match[2] ?? null,
     diveTimeMin: Math.round(duration / 60),
-    maxDepthM: round1(num(kid(after, 'greatestdepth')) ?? Math.max(...profile.d)),
+    maxDepthM: round1(num(kid(after, 'greatestdepth')) ?? Math.max(0, ...profile.d)),
     avgDepthM: round1(num(kid(after, 'averagedepth')) ?? averageDepth(profile.t, profile.d)),
     siteName: site?.name ?? null,
     region: site?.region ?? null,
@@ -237,5 +285,6 @@ function parseDive(dive: Element, ctx: Context): UddfDive {
     decoRequired,
     maxCns: maxCns === null ? null : Math.round(maxCns),
     profile: thin(profile),
+    own,
   }
 }

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -133,6 +134,12 @@ export async function saveImport(uid: string, plan: ImportPlan): Promise<void> {
     weight += w.weight
   }
   if (weight > 0) await batch.commit()
+}
+
+/** Henter dykkets profil én gang (til eksport). Fejler uden forbindelse, hvis den ikke er på enheden. */
+export async function getDiveProfile(uid: string, diveId: string): Promise<DiveProfile | null> {
+  const snap = await getDoc(profileDoc(uid, diveId))
+  return snap.exists() ? (snap.data() as DiveProfile) : null
 }
 
 export function subscribeToDiveProfile(

@@ -77,7 +77,13 @@ export function ImportDivesSection() {
       )}
 
       {state.step !== 'ready' && state.step !== 'importing' && (
-        <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()}>
+        <Button
+          type="button"
+          variant="secondary"
+          // Uden de loggede dyk kan dubletter ikke genkendes.
+          disabled={!dives}
+          onClick={() => inputRef.current?.click()}
+        >
           {t('dives.importChoose')}
         </Button>
       )}
